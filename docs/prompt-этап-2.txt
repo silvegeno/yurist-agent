@@ -1,0 +1,111 @@
+ЗАДАНИЕ (этап 2, выполнить сейчас): реализовать LLM-клиент, цикл агента, инструменты,
+песочницу, запись с проверкой и планировщик для проекта «Помощник юриста» (ДЗ Lite 12).
+Всё доказывается тестами на мок-модели. Сеть не вызывать, настоящую модель не звать, UI и
+server.py не писать.
+
+Вход (читать, не менять): AGENTS.md, docs/бриф-ДЗ-lite-12.md — разделы 3, 4, 5, 6, 7, 8, 9.1, 10
+(этап 2), 11, 13. Уже готовые app/config.py, app/db.py, app/rules.py, app/guard.py, data/seed.json
+— их контракт не ломать.
+
+Сначала три мелкие правки готового (с тестами):
+1. app/config.py: лимит читать из MODEL_CALL_LIMIT (как в .env и §3.1 брифа), при отсутствии —
+   из MODEL_CALLS_LIMIT (совместимость), по умолчанию 10.
+2. app/guard.py validate_plan: порядок элементов в changes не важен — сравнивать по полю
+   (priority / next_step), каждая ожидаемая операция должна встретиться ровно один раз.
+3. app/db.py connect: timeout=10. Общих соединений между потоками нет: каждая операция открывает
+   своё соединение через db.connect() и закрывает его.
+
+Создать файлы:
+- app/llm.py — LLMError(category, detail); LLMClient(api_key=None, base_url=None, model=None,
+  timeout=60, retries=2, retry_delay=1.0) с методом chat(messages, tools) ->
+  {"message": dict, "usage": {"prompt_tokens","completion_tokens","total_tokens"}, "finish_reason": str}.
+  urllib, POST {base_url}/chat/completions, Authorization: Bearer, max_tokens=1200, temperature=0.2,
+  tool_choice="auto" только если tools непусты. Повторы: network/timeout/http_5xx до retries
+  раз (пауза retry_delay — параметр, в тестах 0), http_4xx без повторов. Ключ и заголовки
+  не логировать. check_model(client=None) -> {"ok","model","latency_ms","detail"}:
+  короткий запрос с тестовым инструментом, ok=True только если в ответе есть tool_calls
+  или finish_reason == "tool_calls".
+- app/tools.py — SYSTEM_PROMPT и PROMPT_TEXT дословно из §3.5 и §3.4 брифа; TOOL_SCHEMAS
+  (OpenAI JSON Schema: list_cases, get_case, get_case_notes, submit_plan, ask_user по §3.2–3.3);
+  READ_TOOLS = ("list_cases","get_case","get_case_notes"); execute_read_tool(name, args, conn) -> dict
+  (данные читать из БД в момент вызова). submit_plan и ask_user исполняет app/agent.py.
+- app/apply.py — sandbox_preview(payload, snapshot, db_path=None) -> (ok: bool, report: dict)
+  (копия БД через sqlite3 backup в :memory:, те же операции, те же инварианты);
+  apply_ops(conn, plan_id, payload, now_iso) -> int (UPDATE cases SET priority=?, next_step=? WHERE id=?
+  по каждой операции + INSERT INTO applied_ops);
+  verify_after_write(conn, plan_id, snapshot, payload) -> dict
+  {"ok": bool, "rows": [{case_id,name,field,was,expected,actual,ok}], "untouched_ok": bool,
+   "changed_other": [...]}; confirm_plan(plan_id, version=None, db_path=None) -> dict
+  {"ok","status","message","report"} (validate_apply → BEGIN IMMEDIATE, apply_ops, COMMIT → verify →
+  verify_results → план "применён", run "завершён"; при несовпадении снимка — план "устарел" и
+  {"ok": False, "status": "устарел", "resume_required": True}; при исключении — ROLLBACK, план
+  "ошибка записи", run "ошибка"; повторный confirm применённого/отклонённого —
+  {"ok": False, "message": "План уже применён"} / аналогично без дублей);
+  reject_plan(plan_id, db_path=None) -> {"ok": True, "status": "отклонён"}.
+- app/agent.py — статусы строками как в §1 брифа (выполняется, ожидает ответа, ожидает
+  подтверждения, завершён, отклонён, остановлен по лимиту, ошибка); ActiveRunError(номер, статус);
+  create_run(prompt, kind="manual", schedule_id=None, db_path=None) -> run_id (если активный run
+  в статусах выполняется / ожидает ответа / ожидает подтверждения → ActiveRunError);
+  process_run(run_id, llm=None, db_path=None) -> None (цикл; llm — объект с .chat, по умолчанию
+  LLMClient()); answer_question(run_id, question_id, answer, llm=None, db_path=None) -> None
+  (ответ строго из options вопроса, иначе ValueError; продолжает тот же run, бюджет не сбрасывается);
+  continue_run(run_id, llm=None, db_path=None) -> None (только для "остановлен по лимиту": предел =
+  использовано + лимит из settings); resume_after_stale(run_id, llm=None, db_path=None) -> None
+  (добавляет сообщение модели «Данные изменились после подготовки плана: … Сформируй обновлённый
+  план заново.» и продолжает цикл). Бюджет (model_calls, tool_calls, tokens, active_seconds) —
+  в budget_json; проверка перед каждым вызовом модели; активное время — только LLM-вызовы
+  и инструменты. Журнал tool_log: kind model/tool/event, seq по порядку, name, args_json,
+  result_json, ok, duration_ms; плюс события «Запуск создан», «Лимит достигнут», «Вопрос задан»,
+  «План принят кодом», «Устарел» — по смыслу. Чекпоинт messages_json после каждого шага.
+  submit_plan: validate_plan против свежего снимка → ошибки отдаются модели как
+  {"ok": false, "errors": [...]} и цикл продолжается; при ok — sandbox_preview; если песочница
+  сошлась — строка plans (status "ожидает подтверждения", snapshot_json, sandbox_ok=1,
+  sandbox_report_json), run "ожидает подтверждения", модель получает {"ok": true}, цикл
+  останавливается; если песочница не сошлась — ошибки модели, план не сохраняется.
+  ask_user: 2–5 непустых options → строка questions (open), run "ожидает ответа", остановка.
+  Ответ модели без tool_calls и без плана → run "ошибка" («модель завершила ответ без плана: …»).
+  Исключение инструмента → run "ошибка" с текстом; ошибка LLM → run "ошибка" с категорией и
+  деталями; лимит → run "остановлен по лимиту", progress_json {"сделано": [...], "осталось": [...]},
+  в интерфейсной строке обязательны слова «Сделано» и «Осталось» (см. §7 брифа).
+- app/scheduler.py — create_schedule(run_at, db_path=None) -> {"ok","message"} (формат
+  YYYY-MM-DDTHH:MM; дубль → "Дубль не создан: задание на это время уже есть"); tick(now_iso=None,
+  db_path=None, llm=None) -> list[int] (pending с run_at <= now: атомарный UPDATE ... WHERE
+  status='pending'; если активный run есть → schedule error «Пропущен: уже идёт запуск №N»;
+  иначе create_run(kind="schedule", prompt=PROMPT_TEXT, schedule_id=...) и process_run;
+  schedule done, если run "ожидает подтверждения" или "завершён", иначе error с текстом);
+  run_forever(stop_event, db_path=None, poll=1.0).
+- tests/fake_llm.py — FakeLLM(script): script — список ответов или функций(messages); .chat
+  пишет вызовы в .calls; умеет поднимать исключение по сценарию.
+- tests/test_llm.py (локальный http.server на 127.0.0.1 с портом 0: успех с tool_calls; 500 →
+  повторы и LLMError http_5xx; 400 → один запрос; битый JSON → parse),
+  tests/test_agent.py, tests/test_apply.py, tests/test_scheduler.py — сценарии §9.1 брифа.
+
+Критерий приёмки (проверять числами по БД, не глазами):
+1. $env:PYTHONPATH='.'; .venv\Scripts\python.exe -m unittest discover -s tests -v → зелёный,
+   всего тестов ≥ 45; сеть в тестах не используется (никаких обращений к openrouter.ai,
+   ключ не читается).
+2. Подтвердить: FakeLLM (list_cases → валидный submit_plan) → run "ожидает подтверждения",
+   sandbox_ok=1, cases == seed; confirm_plan → Альфа (Высокий, Позвонить клиенту), Бета
+   (Высокий, Связаться с клиентом), Эпсилон (Высокий, Связаться с клиентом), Гамма (Обычный,
+   Отправить предложение), Дельта (Закрыта, Обычный, NULL); applied_ops = 5; verify_results.ok=1;
+   строк в отчёте проверки 5 + untouched ok. Повторный confirm → ok=false, applied_ops всё ещё 5.
+3. Отклонить: reject_plan → все пять дел == seed, verify_results пуст.
+4. Маленький лимит 2: run "остановлен по лимиту", progress содержит «Сделано» и «Осталось»,
+   cases == seed; continue_run с FakeLLM доводит до "ожидает подтверждения" без автозаписи.
+5. Устаревший план: после плана изменить в БД поле у Дельты → confirm_plan → status "устарел",
+   cases не изменены; resume_after_stale + FakeLLM → новый план "ожидает подтверждения".
+6. Сбой записи: подменить apply_ops так, чтобы упал после первой операции → rollback,
+   cases == seed, план "ошибка записи"; повторить confirm без подмены → применено, дублей нет.
+7. Расписание: create_schedule(now+2 с), tick(now) → создан run kind=schedule, статус
+   "ожидает подтверждения", cases == seed; повторный tick не создаёт второй run; дубль run_at →
+   "Дубль не создан…"; не наступившее время — ничего.
+8. Вопрос: ask_user → run "ожидает ответа", вопрос open; answer_question с вариантом из options
+   → тот же run продолжается до плана; ответ не из options → ValueError/400.
+9. Ошибка инструмента (list_cases поднял исключение) и ошибка LLM (LLMError) → run "ошибка",
+   повторов нет.
+10. Отчёт docs/отчёт-этап-2.md (UTF-8): файлы, полный вывод тестов (число, OK), что осталось.
+
+Границы: не писать server.py, web/, README; не звать настоящую модель и не читать .env;
+не менять data/seed.json, правило, SYSTEM_PROMPT и PROMPT_TEXT (тексты — ровно как в брифе);
+не делать git-команды; не печатать секреты. Тестовые БД — ':memory:' или tests/tmp/;
+tempfile.TemporaryDirectory не использовать (в песочнице Windows падает).
