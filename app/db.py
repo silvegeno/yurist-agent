@@ -65,7 +65,7 @@ def connect(path: str | Path | None = None) -> sqlite3.Connection:
     db_path = Path(path) if path is not None else config.DB_PATH
     if str(db_path) != ":memory:":
         db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     create_schema(conn)

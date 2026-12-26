@@ -1,0 +1,126 @@
+ЗАДАНИЕ (этап 3, выполнить сейчас): исправить четыре дефекта этапа 2 (список F ниже), затем
+сделать веб-интерфейс, сервер, README и тесты API для проекта «Помощник юриста» (ДЗ Lite 12).
+Настоящую модель НЕ вызывать, сеть НЕ трогать (живой прогон сделает владелец).
+
+Вход (читать, не менять): AGENTS.md, docs/бриф-ДЗ-lite-12.md — разделы 1, 3.1, 3.6, 4, 5, 6, 7,
+8, 9, 10 (этап 3), 11, 13. Готовые app/*.py и tests/ не ломать, менять только по списку F.
+
+## Сначала исправить (каждый пункт — с тестом)
+
+F1. История сообщений для модели всегда валидна: у каждого assistant-сообщения с tool_calls на
+    КАЖДЫЙ вызов есть ответ role="tool" с тем же tool_call_id. Функция-нормализатор вызывается
+    перед каждым llm.chat и после остановок (submit_plan принят, ask_user, лимит): недоотвеченным
+    вызовам дописывается tool-сообщение {"ok": false, "skipped": "не выполнялось: ожидает
+    решения пользователя"} (или "не выполнялось: исчерпан лимит"). Тесты: ответ модели с двумя
+    вызовами (list_cases + submit_plan) — план принят, оба вызова имеют ответ; ask_user + list_cases
+    — вопрос открыт, оба закрыты; после answer_question история валидна.
+F2. Несколько tool_calls в одном ответе модели: выполнять по очереди; если между ними кончился
+    лимит — run "остановлен по лимиту" (не "ошибка"), progress с «Сделано»/«Осталось», остаток
+    закрывается skipped-ответами из F1.
+F3. Продолжения (answer_question, continue_run, resume_after_stale) не падают на сообщении
+    с несколькими tool_calls: искать ask_user по всем вызовам последнего assistant-сообщения,
+    а не по индексу; после продолжения история проходит F1.
+F4. continue_run продлевает все сегментные лимиты: model_limit += лимит из settings,
+    tool_limit += TOOL_CALL_LIMIT, token_limit += TOKEN_LIMIT, time_limit += TIME_LIMIT_SEC.
+    Пределы хранить в budget_json (создать в create_run из config и settings), проверять по ним,
+    а не по config напрямую. Тесты: остановка по инструментам и по времени → continue_run доводит
+    до плана.
+F5. confirm_plan: исключение при проверке после COMMIT не вылетает наружу: verify_results
+    пишется с ok=0 и отчётом {"error": "..."}, run → "ошибка" («Проверка после записи не
+    выполнена: ...»), план → "применён", ответ confirm_plan {"ok": False, "status": "ошибка
+    проверки", "message": ...}. Тест с подменой verify_after_write на исключение.
+F6. Перед добавлением ответа модели в messages и в БД оставлять только role, content, tool_calls,
+    name (поля reasoning/reasoning_details и прочие от провайдера отбрасывать; tool_calls не
+    трогать). Тест: ответ с "reasoning" и "reasoning_details" не попадает в checkpoint.
+F7. execute_read_tool: case_id принимать как int или строку-число; несуществующий id →
+    {"error": "дело N не найдено"} (вернуть модели, не исключение); get_case_notes без notes →
+    пустой список.
+F8. LLMClient: в usage сохранять cost (usage.cost из OpenRouter, float; 0 если нет); считать
+    budget["cost_usd"] в цикле. Тест: cost передаётся, по умолчанию 0.
+
+## Новое
+
+- server.py — ThreadingHTTPServer на 127.0.0.1, порт из config.PORT (по умолчанию 8002).
+  Функция create_server(port=None, db_path=None, llm_factory=None) -> (server, thread) для
+  тестов (llm_factory — функция без аргументов, возвращает объект с .chat; по умолчанию
+  LLMClient()); CLI: `python server.py` поднимает сервер, печатает адрес, Ctrl+C останавливает.
+  При старте: db.connect() (создаст схему и seed), поток планировщика (scheduler.run_forever,
+  stop_event, poll 1.0), поток проверки модели (llm.check_model → кэш model_check).
+  Статика: GET / → web/index.html, GET /app.js, GET /style.css (Content-Type корректный, UTF-8).
+  JSON API (все ответы JSON, ошибки {"ok": false, "message": "..."} и код 4xx/5xx):
+  - GET  /api/state — состояние для страницы:
+         model_check; cases (5 дел + notes); limit (из settings); prompt_example (PROMPT_TEXT);
+         run (последний: id, kind, status, prompt, error, progress, budget); plan (последний для
+         этого run: id, version, status, payload, sandbox_ok, sandbox_report, decided_at);
+         question (открытый вопрос: id, text, options); verify (последний отчёт проверки записи
+         для плана); schedule (все задания: id, run_at, status, run_id, статус связанного run,
+         error); journal (строки последнего run: seq, ts, kind, name, args, result, ok,
+         duration_ms; result укорачивать до 600 знаков); limits (TOOL_CALL_LIMIT, TOKEN_LIMIT,
+         TIME_LIMIT_SEC).
+  - GET  /api/journal?run_id=N — полный журнал (без укорачивания).
+  - POST /api/run {"prompt": "..."} — пустой prompt → 400; сначала model_check (если кэш пуст
+         или не ok — выполнить check_model синхронно; при отказе → 503 {"ok": false, "message":
+         "Модель недоступна: " + detail}, run не создаётся); затем под общим lock agent.create_run;
+         ActiveRunError → 409 {"ok": false, "message": "...", "active_run": {"id", "status"}};
+         иначе запустить поток agent.process_run(run_id, llm_factory()) и вернуть {"ok": true,
+         "run_id": N}.
+  - POST /api/plan/{id}/confirm {"version": N} — apply.confirm_plan; если в ответе
+         resume_required — в фоновом потоке agent.resume_after_stale(run_id, llm_factory());
+         ответ — результат confirm_plan как есть.
+  - POST /api/plan/{id}/reject — apply.reject_plan.
+  - POST /api/run/{id}/answer {"question_id": N, "answer": "..."} — в фоновом потоке
+         agent.answer_question; недопустимый ответ → 400.
+  - POST /api/run/{id}/continue — в фоновом потоке agent.continue_run; не тот статус → 409.
+  - POST /api/reset — db.reset_dataset; если есть активный run (выполняется / ожидает ответа /
+         ожидает подтверждения) → 409 «Идёт запуск №N: дождитесь решения»; ответ
+         {"ok": true, "message": "Исходные данные восстановлены"}.
+  - POST /api/limits {"limit": N} — целое 1..50 → UPDATE settings model_calls_limit; иначе 400;
+         ответ {"ok": true, "limit": N}.
+  - POST /api/schedule {"run_at": "YYYY-MM-DDTHH:MM"} — scheduler.create_schedule.
+  - POST /api/check_model — check_model синхронно, обновить кэш, вернуть результат.
+  Один активный запуск: lock вокруг create_run и вокруг проверки активного run в /api/reset.
+  Все фоновые потоки daemon=True; ошибки в потоках писать в tool_log (kind event) через тот же
+  agent/БД, не ронять сервер.
+- web/index.html, web/style.css, web/app.js — один экран по §1 брифа: светлая тема, шрифт
+  ≥ 16 px, без внешних ресурсов (только локальные /app.js и /style.css), русский текст.
+  Блоки: шапка с пометкой о вымышленности; «Дела» (колонки Дело, Клиент, Статус, Дней без
+  контакта, Следующий шаг, Приоритет; «—» для пустого; заметка под строкой или в раскрытии);
+  «Вернуть исходные данные»; поручение (textarea, «Подставить пример поручения»,
+  «Отправить поручение», лимит и «Сохранить лимит»); «Проверить модель»; статус запуска с
+  бейджем и бюджетом (шаги N из лимита, инструменты, токены, секунды); «План» (дела с
+  причинами и «было → станет», «Не требуют внимания», «Замечания», «Проверено на копии данных:
+  ок», «Подтвердить» / «Отклонить»); «Проверка записи» (таблица Дело | Поле | Было | Ожидалось |
+  Факт | Статус, строка «Другие дела и поля не изменены», итог); «Вопрос агента» (radio +
+  «Ответить»); «Продолжить с сохранённой точки» (только после «остановлен по лимиту»);
+  «Расписание» (datetime-local, «Назначить запуск», сообщения, список заданий со статусами);
+  «Журнал запуска» (таблица № | время | вид | название | аргументы | результат; длинное — в
+  <details>). Опрос /api/state раз в 1.5 с; кнопки блокируются по состоянию; после действий —
+  сообщение об успехе/ошибке. Кнопки «Отправить поручение»/«Подтвердить»/«Отклонить»/«Ответить»
+  делают fetch POST и показывают текст ошибки, если status >= 400.
+- tests/test_api.py — поднять create_server(port=0, db_path=<файл в tests/tmp/>, llm_factory=FakeLLM):
+  GET / 200 и содержит «вымышлен»; GET /app.js 200; POST /api/run с пустым prompt → 400;
+  POST /api/run → 200 run_id; после process_run (или ожидания ≤ 5 с) /api/state показывает
+  plan «ожидает подтверждения» и journal с вызовами; повторный POST /api/run → 409;
+  POST /api/limits {limit: 3} → 200 и в state limit 3, {limit: 0} → 400; POST /api/schedule →
+  200, повтор → «Дубль не создан…»; POST /api/reset при активном run → 409, без активного → 200
+  и cases = seed; POST /api/plan/{id}/confirm → 200 и cases изменены; reject → 200; answer → 200.
+- README.md (русский) — краткое описание, как устроен агент и какие инструменты, схема работы
+  (цикл, гард, песочница, подтверждение, проверка, лимиты, расписание), установка и запуск
+  (.venv, .env, прокси-переменная для домашней сети), как выполнить 4 обязательные проверки
+  пошагово с ожидаемым результатом, автотесты, состав сдаваемых файлов, ограничения
+  (учебные данные, без аутентификации, не для реальных персональных данных).
+
+## Критерий приёмки
+
+1. `$env:PYTHONPATH='.'; $env:YURIST_SKIP_DOTENV='1'; .venv\Scripts\python.exe -m unittest discover -s tests -v`
+   → зелёный, всего тестов ≥ 65, сеть не используется.
+2. Новые тесты F1–F8 есть и проходят.
+3. `create_server(port=0, ...)` поднимается и отдаёт страницу; все эндпоинты из списка
+   отвечают по контракту (тесты test_api).
+4. `web/index.html` открывается без ошибок в fetch (статика локальная); JS без внешних библиотек.
+5. README.md есть и содержит пошаговые 4 проверки и команду запуска.
+
+Границы: настоящую модель и сеть не вызывать; живой прогон и скриншоты — не твоя работа;
+не менять data/seed.json, правило, SYSTEM_PROMPT, PROMPT_TEXT, .env, .gitignore, AGENTS.md,
+бриф; git-команды не выполнять; секреты не печатать; .venv не трогать.
+В конце — docs/отчёт-этап-3.md (UTF-8): файлы, полный вывод тестов (число, OK), что осталось.

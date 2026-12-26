@@ -59,17 +59,20 @@ def validate_plan(payload: Any, snapshot: list[dict[str, Any]]) -> list[str]:
             continue
         if len(changes) != len(expected):
             errors.append(f"Для дела {case_id} передано неверное число изменений.")
+        seen_fields = set()
+        expected_by_field = {item["field"]: item for item in expected}
         for change_index, change in enumerate(changes):
             if not isinstance(change, dict):
                 errors.append(f"Изменение {change_index + 1} дела {case_id} должно быть объектом.")
                 continue
             if set(change) != {"field", "from", "to"}:
                 errors.append(f"Изменение дела {case_id}: допустимы только ключи field, from и to.")
-            if change_index >= len(expected):
+            field = change.get("field")
+            if not isinstance(field, str) or field not in expected_by_field or field in seen_fields:
+                errors.append(f"Для дела {case_id} указано неверное или повторное поле изменения.")
                 continue
-            wanted = expected[change_index]
-            if change.get("field") != wanted["field"]:
-                errors.append(f"Для дела {case_id} указано неверное поле изменения.")
+            seen_fields.add(field)
+            wanted = expected_by_field[field]
             if change.get("from") != wanted["from"]:
                 errors.append(f"Для дела {case_id} неверное исходное значение from.")
             if change.get("to") != wanted["to"]:
