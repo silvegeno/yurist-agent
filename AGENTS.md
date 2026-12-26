@@ -20,7 +20,9 @@
 ## Состояние на 2026-12-26 (после этапа 3, ДЗ Lite 12 готово)
 
 - Всё готово: `app/` (config, db, rules, guard, llm, tools, agent, apply, scheduler), `server.py`,
-  `web/` (index.html, app.js, style.css), `tests/` — 68 тестов, OK; README; `screenshots/` —
+  `web/` (index.html, app.js, style.css), `start.cmd` (запуск + автопрокси 10809 + браузер),
+  `check.cmd` (68 автотестов), `.gitattributes` (`*.cmd text eol=crlf`), `tests/` — 68 тестов,
+  OK; README; `screenshots/` —
   четыре снимка обязательных проверок; `docs/живой-прогон.md` — реальный прогон на модели
   (3 шага, 7 вызовов инструментов, 6633 токена, $0.00073; план Альфа/Бета/Эпсилон, 5 операций,
   проверка записи ok).
