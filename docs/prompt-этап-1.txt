@@ -1,0 +1,41 @@
+ЗАДАНИЕ (этап 1, выполнить сейчас): реализовать данные, правила и гарды проекта
+«Помощник юриста» (ДЗ Lite 12) и доказать их тестами доками, а не пересказом.
+
+Вход (читать, не менять): AGENTS.md, docs/бриф-ДЗ-lite-12.md — разделы 2, 4, 10 (этап 1), 11, 13.
+Делай ТОЛЬКО этап 1. Сеть не вызывать, LLM не подключать, UI и сервер не писать.
+
+Создать файлы:
+- data/seed.json — 5 дел и заметки строго по таблице §2 брифа (id, name, client, status,
+  days_without_contact, next_step, priority, hearing_at; notes: 1 заметка на дело, текст дословно).
+- app/__init__.py
+- app/config.py — чтение .env из корня проекта (KEY=VALUE, комментарии #, не перетирать
+  существующие переменные окружения), значения по умолчанию по §3.1/§7 брифа, PORT=8002.
+- app/db.py — подключение к SQLite (путь из параметра/конфига, по умолчанию data/crm.sqlite),
+  создание схемы из §2 брифа, заливка seed, reset_dataset(conn) (стирает cases, notes и все
+  таблицы harness из §2, заливает seed заново, лимит 10), snapshot_cases(conn) -> список dict
+  (детерминированный порядок по id), create_schema(conn).
+- app/rules.py — requires_attention(case), expected_changes(case), pick_attention(cases),
+  EXPECTED_ATTENTION_NAMES = ['Альфа','Бета','Эпсилон'].
+- app/guard.py — validate_plan(payload, snapshot) -> list[str] и validate_apply(plan_row,
+  snapshot, current) -> list[str] по §4 брифа (не меньше 10 правил; лишние ключи в changes
+  запрещены; ошибки — понятные русские строки).
+- tests/test_rules.py, tests/test_guard.py, tests/test_db.py — unittest, без сети, без
+  внешних пакетов.
+
+Критерий приёмки (числа из §10 брифа, этап 1):
+1. Команда: $env:PYTHONPATH='.'; .venv\Scripts\python.exe -m unittest discover -s tests -v
+   → зелёный, тестов не меньше 15.
+2. test_rules: на seed pick_attention даёт ровно ['Альфа','Бета','Эпсилон']; expected_changes:
+   Альфа — 1 операция (priority), Бета и Эпсилон — по 2 (priority и next_step); Гамма и Дельта — 0.
+3. test_guard: валидный план принят; отклонены: закрытая Дельта в decisions, поле status,
+   неверное to, неверное from, пропущено дело из decisions, лишнее дело (id 99), пустая причина,
+   лишний ключ в change, пустой untouched/непокрытое дело — не меньше 6 отказов.
+4. test_db: после reset_dataset в cases ровно 5 строк с seed-значениями и notes = 5;
+   snapshot_cases детерминирован; повторный reset даёт то же самое.
+5. База data/crm.sqlite создаётся при первом запуске и в git не попадает (.gitignore уже есть).
+
+Границы: не делать этапы 2–3, не менять .env, .gitignore, AGENTS.md, бриф; не выполнять
+git-команды; не печатать значения .env; не добавлять pip-пакеты.
+
+В конце: файл docs/отчёт-этап-1.md (UTF-8): что сделано, список файлов, полный вывод тестов
+(число тестов, OK), что осталось непонятным. В чат — короткий отчёт по тому же плану.
