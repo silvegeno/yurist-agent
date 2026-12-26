@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {"id": 1, "name": "Альфа", "client": "ООО «Вектор»", "status": "Открыта", "days_without_contact": 10, "next_step": "Позвонить клиенту", "priority": "Обычный", "hearing_at": "15.01.2027 10:00", "notes": ["Клиент в письме от 09.01.2027 сообщает, что заседание перенесено на 15.01.2027, 14:00. В карточке дела указано 15.01.2027, 10:00."]},
+    {"id": 2, "name": "Бета", "client": "ИП Сидорова А. И.", "status": "Открыта", "days_without_contact": 2, "next_step": null, "priority": "Обычный", "hearing_at": null, "notes": ["В перечне материалов нет копии судебного акта — запрошена в канцелярии суда."]},
+    {"id": 3, "name": "Гамма", "client": "ООО «Аврора»", "status": "Открыта", "days_without_contact": 3, "next_step": "Отправить предложение", "priority": "Обычный", "hearing_at": null, "notes": ["Предложение о мировом соглашении направить до 20.01.2027."]},
+    {"id": 4, "name": "Дельта", "client": "ООО «Гранит»", "status": "Закрыта", "days_without_contact": 20, "next_step": null, "priority": "Обычный", "hearing_at": null, "notes": ["Дело закрыто 12.12.2026, решение вступило в силу."]},
+    {"id": 5, "name": "Эпсилон", "client": "Петров П. П.", "status": "Открыта", "days_without_contact": 8, "next_step": null, "priority": "Обычный", "hearing_at": null, "notes": ["Клиент дважды не ответил на звонки 18.01 и 19.01."]}
+  ]
+}
