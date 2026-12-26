@@ -45,7 +45,7 @@ def tick(now_iso=None, db_path=None, llm=None):
                 conn.commit()
     return runs
 
-def run_forever(stop_event, db_path=None, poll=1.0):
+def run_forever(stop_event, db_path=None, poll=1.0, llm_factory=None):
     while not stop_event.is_set():
-        tick(db_path=db_path)
+        tick(db_path=db_path, llm=llm_factory() if llm_factory else None)
         stop_event.wait(poll)

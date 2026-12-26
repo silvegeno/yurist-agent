@@ -1,4 +1,4 @@
-"""Проверка плана на копии и подтверждённая запись."""
+﻿"""Проверка плана на копии и подтверждённая запись."""
 import json
 import sqlite3
 from datetime import datetime
@@ -94,7 +94,15 @@ def confirm_plan(plan_id, version=None, db_path=None):
                 conn.commit()
             return {'ok':False,'status':'ошибка записи','message':str(e),'report':None}
     with closing(db.connect(db_path)) as conn:
-        report = verify_after_write(conn,plan_id,snapshot,payload)
+        try:
+            report = verify_after_write(conn,plan_id,snapshot,payload)
+        except Exception as e:
+            report = {'error':str(e)}
+            message = 'Проверка после записи не выполнена: ' + str(e)
+            conn.execute('INSERT INTO verify_results (plan_id,run_id,ok,report_json,created_at) VALUES (?,?,?,?,?)',(plan_id,plan['run_id'],0,dump(report),now()))
+            conn.execute("UPDATE runs SET status='ошибка',error=?,updated_at=? WHERE id=?",(message,now(),plan['run_id']))
+            conn.commit()
+            return {'ok':False,'status':'ошибка проверки','message':message,'report':report}
         conn.execute('INSERT INTO verify_results (plan_id,run_id,ok,report_json,created_at) VALUES (?,?,?,?,?)',(plan_id,plan['run_id'],int(report['ok']),dump(report),now()))
         status = 'применён' if report['ok'] else 'ошибка записи'
         conn.execute('UPDATE plans SET status=?,decided_at=? WHERE id=?',(status,now(),plan_id))
@@ -111,3 +119,4 @@ def reject_plan(plan_id, db_path=None):
         conn.execute("UPDATE runs SET status='отклонён',outcome=?,updated_at=? WHERE id=?",('План отклонён. Данные не изменены.',now(),row['run_id']))
         conn.commit()
         return {'ok':True,'status':'отклонён'}
+

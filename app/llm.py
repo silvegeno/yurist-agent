@@ -29,7 +29,7 @@ class LLMClient:
                     result = json.loads(response.read().decode('utf-8'))
                 choice = result['choices'][0]
                 usage = result.get('usage') or {}
-                return {"message": choice['message'], "finish_reason": choice.get('finish_reason'), "usage": {k: usage.get(k, 0) or 0 for k in ('prompt_tokens','completion_tokens','total_tokens')}}
+                return {"message": choice['message'], "finish_reason": choice.get('finish_reason'), "usage": {k: usage.get(k, 0) or 0 for k in ('prompt_tokens','completion_tokens','total_tokens','cost')}}
             except urllib.error.HTTPError as e:
                 category = 'http_5xx' if e.code >= 500 else 'http_4xx'
                 error = LLMError(category, f'HTTP {e.code}')
@@ -53,4 +53,4 @@ def check_model(client=None):
         detail = 'Инструменты доступны' if ok else 'Модель не вызвала инструмент'
     except Exception as e:
         ok, detail = False, str(e)
-    return {"ok":ok,"model":client.model,"latency_ms":round((time.monotonic()-start)*1000),"detail":detail}
+    return {"ok":ok,"model":getattr(client,"model",config.OPENROUTER_MODEL),"latency_ms":round((time.monotonic()-start)*1000),"detail":detail}
