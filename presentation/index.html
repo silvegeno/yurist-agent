@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Помощник юриста — презентация</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111b2c;color:#14243b;font-family:Arial,sans-serif}
+.deck{width:1280px;margin:auto}
+.slide{width:1280px;height:720px;position:relative;overflow:hidden;background:#f6f7f5;padding:62px 76px;page-break-after:always}
+.slide:last-child{page-break-after:auto}
+.cover{background:#12243b;color:white}
+.eyebrow{font-size:15px;letter-spacing:2px;text-transform:uppercase;color:#327b76;font-weight:bold}
+.cover .eyebrow{color:#8ed5c6}
+.cover h1{font-size:68px;line-height:1.04;margin:100px 0 24px;max-width:720px;letter-spacing:-2px}
+.cover p{font-size:27px;color:#c8d6e0;line-height:1.4;max-width:620px}
+.cover .art{position:absolute;right:-110px;top:80px;width:490px;height:490px;border:2px solid #6caea6;border-radius:50%;opacity:.55}
+.cover .art:before,.cover .art:after{content:'';position:absolute;border:2px solid #6caea6;border-radius:50%;inset:50px}
+.cover .art:after{inset:100px}
+.cover .mark{position:absolute;right:85px;top:292px;font-size:80px;color:#a6e2d5}
+.title{font-size:39px;letter-spacing:-1px;margin:12px 0 12px;color:#13263e}
+.subtitle{font-size:21px;color:#607185;margin:0 0 32px}
+.columns{display:flex;gap:50px}
+.col{flex:1}
+.lead{font-size:28px;line-height:1.35;font-weight:bold;margin:0 0 22px}
+.copy{font-size:22px;line-height:1.45;margin:0 0 18px}
+.small{font-size:18px;line-height:1.45;color:#566b7a}
+.metric{font-size:62px;color:#247c72;font-weight:bold;line-height:1}
+.metric-label{font-size:20px;line-height:1.3;margin:10px 0 30px}
+.stats{display:flex;gap:60px;margin-top:55px}
+.stat{width:210px}
+.rule{height:5px;width:58px;background:#3ba590;margin-bottom:20px}
+.steps{display:flex;gap:16px;margin-top:65px}
+.step{flex:1;border-top:4px solid #3c9b8a;padding:20px 10px 0 0}
+.step strong{font-size:22px;display:block;margin-bottom:12px}
+.step span{font-size:18px;line-height:1.35;color:#526777}
+.foot{position:absolute;bottom:30px;left:76px;font-size:14px;color:#768896}
+.num{position:absolute;right:76px;bottom:30px;font-size:15px;color:#768896}
+.rulebox{margin-top:30px;border-left:5px solid #3ba590;background:#edf4f2;padding:18px 26px;font-size:21px;line-height:1.4;color:#22374c}
+.rulebox b{display:block;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;color:#327b76;margin-bottom:6px}
+body.single .slide{display:none}
+body.single .slide.selected{display:block}
+body.single .deck{margin:0}
+@media print{body{background:white}.deck{margin:0}.slide{break-after:page}@page{size:13.3333in 7.5in;margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+.screenshot-slide{padding:0;background:#fff}
+.screenshot-slide h2{height:62px;margin:0;padding:0 35px;font-size:30px;color:#13263e;background:#f6f7f5;display:flex;align-items:center;justify-content:space-between}
+.screenshot-slide h2 .snum{font-size:15px;font-weight:normal;color:#768896}
+.screenshot-slide .cap{height:54px;margin:0;padding:8px 35px;font-size:18px;line-height:1.3;color:#526777;background:#f6f7f5;border-top:1px solid #e3e9e7}
+.screenshot-slide img{display:block;width:100%;height:604px;object-fit:contain;object-position:center top}
+</style></head><body><main class="deck">
+
+<section class="slide cover">
+  <div class="eyebrow">Учебный проект · ДЗ Lite 12</div>
+  <h1>Помощник<br>юриста</h1>
+  <p>Мини-CRM с агентом, который готовит изменения по делам и ждёт решения человека</p>
+  <div class="art"></div><div class="mark">§</div>
+  <div class="foot">Локальное приложение · Python · SQLite</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Задача</div>
+  <h2 class="title">Агент помогает разобрать список дел</h2>
+  <p class="subtitle">Учебная база содержит вымышленных клиентов, дела и заметки</p>
+  <div class="columns">
+    <div class="col">
+      <p class="lead">Юрист задаёт поручение обычным языком</p>
+      <p class="copy">Агент изучает карточки и готовит план действий по заданному правилу.</p>
+      <p class="copy">На странице видно причины выбора, предлагаемые изменения и результат проверки.</p>
+    </div>
+    <div class="col">
+      <div class="stats">
+        <div class="stat"><div class="rule"></div><div class="metric">5</div><div class="metric-label">учебных дел<br>в мини-CRM</div></div>
+        <div class="stat"><div class="rule"></div><div class="metric">4</div><div class="metric-label">готовых примера<br>поручения</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="rulebox"><b>Правило отбора</b>Открытое дело, где нет контакта 7 дней или больше либо не заполнен следующий шаг → приоритет «Высокий»; пустой следующий шаг → «Связаться с клиентом». Закрытые дела и остальные поля не меняются.</div>
+  <div class="num">02</div>
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Процесс</div>
+  <h2 class="title">От поручения до проверенной записи</h2>
+  <p class="subtitle">Каждый шаг виден пользователю и фиксируется в журнале</p>
+  <div class="steps">
+    <div class="step"><strong>1. Анализ</strong><span>Модель читает дела и заметки через инструменты</span></div>
+    <div class="step"><strong>2. План</strong><span>Агент предлагает изменения и объясняет выбор</span></div>
+    <div class="step"><strong>3. Проверка</strong><span>Код сверяет правило и пробует план на копии базы</span></div>
+    <div class="step"><strong>4. Решение</strong><span>Юрист подтверждает или отклоняет изменения</span></div>
+    <div class="step"><strong>5. Запись</strong><span>Код сохраняет и проверяет результат</span></div>
+  </div>
+  <div class="foot">Модель не имеет инструмента записи в базу</div>
+  <div class="num">03</div>
+</section>
+
+<section class="slide screenshot-slide">
+  <h2><span>Карточки клиентов</span><span class="snum">04</span></h2>
+  <p class="cap">Исходное состояние: пять клиентов, у каждого своя карточка с полями дела и заметками. Приоритет у всех «Обычный».</p>
+  <img src="screenshots/cases.png" alt="Карточки пяти клиентов">
+</section>
+
+<section class="slide screenshot-slide">
+  <h2><span>План агента</span><span class="snum">05</span></h2>
+  <p class="cap">Живой запуск: три клиента требуют внимания, пять операций, замечания списком. Запись ещё не применена и ждёт кнопки «Подтвердить».</p>
+  <img src="screenshots/plan.png" alt="План по трём клиентам">
+</section>
+
+<section class="slide screenshot-slide">
+  <h2><span>Запуск по расписанию</span><span class="snum">06</span></h2>
+  <p class="cap">Задание сработало само: в таблице появился запуск №1 со статусом «ожидает подтверждения». Данные до подтверждения не изменены.</p>
+  <img src="screenshots/schedule.png" alt="Расписание и задание на запуск">
+</section>
+
+<section class="slide screenshot-slide">
+  <h2><span>Остановка по лимиту</span><span class="snum">07</span></h2>
+  <p class="cap">Лимит 2 обращения: агент остановился на втором шаге модели и сохранил точку продолжения. Что сделано и что осталось — в блоке запуска.</p>
+  <img src="screenshots/limit.png" alt="Лимит обращений и статус запуска">
+</section>
+
+<section class="slide">
+  <div class="eyebrow">Реализация</div>
+  <h2 class="title">Локальная мини-CRM на Python и SQLite</h2>
+  <p class="subtitle">Учебный прототип использует только стандартную библиотеку Python</p>
+  <div class="columns">
+    <div class="col">
+      <p class="lead">Приложение</p>
+      <p class="copy">Веб-страница, HTTP-сервер и локальная база SQLite.</p>
+      <p class="copy">Модель через OpenRouter формирует план; проверка и запись выполняются кодом.</p>
+    </div>
+    <div class="col">
+      <p class="lead">Проверки</p>
+      <p class="copy">Автотесты работают без сети на подменной модели.</p>
+      <p class="copy">Четыре сценария интерфейса показаны на снимках. Реальные прогоны описаны в документации проекта.</p>
+    </div>
+  </div>
+  <p class="small" style="margin-top:8px">Лимиты запуска: 10 шагов модели, 40 инструментов, 200 000 токенов, 180 секунд; при упоре — пауза с чекпоинтом.</p>
+  <div class="stats" style="margin-top:30px">
+    <div class="stat" style="width:240px"><div class="rule"></div><div class="metric">70</div><div class="metric-label">автотестов без сети</div></div>
+    <div class="stat" style="width:240px"><div class="rule"></div><div class="metric">4</div><div class="metric-label">живых прогона<br>примеров на модели</div></div>
+    <div class="stat" style="width:260px"><div class="rule"></div><div class="metric">~$0.0007</div><div class="metric-label">стоимость одного<br>запуска</div></div>
+  </div>
+  <div class="foot">Учебные данные · без аутентификации · не для реальных персональных данных</div>
+  <div class="num">08</div>
+</section>
+
+</main><script>const q=new URLSearchParams(location.search);if(q.has('slide')){let n=Number(q.get('slide'));document.body.classList.add('single');document.querySelectorAll('.slide')[n-1]?.classList.add('selected')}document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){let n=Number(q.get('slide')||1)+(e.key==='ArrowRight'?1:-1);if(n>=1&&n<=8)location.search='?slide='+n}})</script></body></html>
