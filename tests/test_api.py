@@ -1,6 +1,6 @@
 ﻿import json, threading, time, urllib.request, urllib.error
 from contextlib import closing
-from app import db, agent
+from app import db, agent, tools
 from fake_llm import FakeLLM
 from test_agent import Base, call
 from server import create_server
@@ -35,6 +35,15 @@ class ApiTests(Base):
         self.fail('План не создан')
     def test_static(self):
         self.assertIn('вымышлен',self.req('/')[1]); self.assertEqual(self.req('/app.js')[0],200)
+    def test_prompt_examples(self):
+        state = self.get('/api/state')
+        examples = state['prompt_examples']
+        self.assertIsInstance(examples, list)
+        self.assertEqual(len(examples), 4)
+        self.assertTrue(all(item.get('title') and item.get('text') for item in examples))
+        self.assertEqual(len({item['title'] for item in examples}), 4)
+        self.assertEqual(examples[0]['text'], tools.PROMPT_TEXT)
+        self.assertEqual(state['prompt_example'], tools.PROMPT_TEXT)
     def test_empty(self): self.assertEqual(self.post('/api/run',{'prompt':''})[0],400)
     def test_run_and_conflict(self):
         s=self.start(); self.assertEqual(s['plan']['status'],'ожидает подтверждения'); self.assertTrue(s['journal']); self.assertEqual(self.post('/api/run',{'prompt':'ещё'})[0],409); self.assertEqual(self.post('/api/reset')[0],409)

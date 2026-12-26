@@ -57,7 +57,7 @@ def create_server(port=None, db_path=None, llm_factory=None):
                 if q: question={'id':q['id'],'text':q['text'],'options':json.loads(q['options_json'])}
                 logs=journal(c,row['id'],True)
             schedules=[dict(x) for x in c.execute('SELECT s.id,s.run_at,s.status,s.run_id,r.status AS run_status,s.error FROM schedule s LEFT JOIN runs r ON r.id=s.run_id ORDER BY s.run_at')]
-            return dict(model_check=model['value'],cases=cases,limit=int(c.execute("SELECT value FROM settings WHERE key='model_calls_limit'").fetchone()[0]),prompt_example=tools.PROMPT_TEXT,run=run,plan=plan,question=question,verify=verify,schedule=schedules,journal=logs,limits=dict(TOOL_CALL_LIMIT=config.TOOL_CALL_LIMIT,TOKEN_LIMIT=config.TOKEN_LIMIT,TIME_LIMIT_SEC=config.TIME_LIMIT_SEC))
+            return dict(model_check=model['value'],cases=cases,limit=int(c.execute("SELECT value FROM settings WHERE key='model_calls_limit'").fetchone()[0]),prompt_example=tools.PROMPT_TEXT,prompt_examples=tools.PROMPT_EXAMPLES,run=run,plan=plan,question=question,verify=verify,schedule=schedules,journal=logs,limits=dict(TOOL_CALL_LIMIT=config.TOOL_CALL_LIMIT,TOKEN_LIMIT=config.TOKEN_LIMIT,TIME_LIMIT_SEC=config.TIME_LIMIT_SEC))
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args): pass
         def send_json(self,obj,status=200):
